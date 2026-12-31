@@ -50,3 +50,83 @@ jobs:
         with:
           limit: 1
           branch: main
+  input-safety:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Mock GitHub CLI
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mock-bin"
+          cat > "$RUNNER_TEMP/mock-bin/gh" <<'PY'
+          #!/usr/bin/env python3
+          import json
+          import os
+          import sys
+
+          args = sys.argv[1:]
+          with open(os.environ["GH_MOCK_LOG"], "a") as log:
+              print(json.dumps(args), file=log)
+          if args[:2] == ["cache", "list"]:
+              print("123")
+          elif args[:2] != ["cache", "delete"]:
+              sys.exit(1)
+          PY
+          chmod +x "$RUNNER_TEMP/mock-bin/gh"
+          echo "$RUNNER_TEMP/mock-bin" >> "$GITHUB_PATH"
+          echo "GH_MOCK_LOG=$RUNNER_TEMP/gh-calls.jsonl" >> "$GITHUB_ENV"
+      - name: Run with ordinary branch
+        uses: ./
+        with:
+          github-token: mock-token
+          branch: feature/ordinary
+      - name: Run with shell metacharacters in branch
+        uses: ./
+        with:
+          github-token: mock-token
+          branch: 'feature/$((1+2))'
+          limit: 1
+      - name: Run with shell metacharacters in pull request head
+        if: github.event_name == 'pull_request'
+        uses: ./
+        with:
+          github-token: mock-token
+          head-ref: 'feature/"quoted"$((1+2))'
+          pr-number: 42
+          limit: 10
+      - name: Run with shell metacharacters in ref
+        if: github.event_name != 'pull_request'
+        uses: ./
+        with:
+          github-token: mock-token
+          ref: 'refs/heads/feature/"quoted"$((1+2))'
+          limit: 10
+      - name: Verify exact cache CLI arguments
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          refs = [
+              ("refs/heads/feature/ordinary", "100"),
+              ("refs/heads/feature/$((1+2))", "1"),
+          ]
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              refs.append(("refs/pull/42/merge", "10"))
+          refs.append(('refs/heads/feature/"quoted"$((1+2))', "10"))
+          expected = [
+              call for ref, limit in refs for call in [
+                  ["cache", "list", "--ref", ref, "--json", "id",
+                   "--jq", ".[].id", "--order", "asc", "--limit", limit],
+                  ["cache", "delete", "123"],
+              ]
+          ]
+          with open(os.environ["GH_MOCK_LOG"]) as log:
+              actual = [json.loads(line) for line in log]
+          assert actual == expected, (actual, expected)
+          PY
