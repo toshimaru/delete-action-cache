@@ -24,6 +24,9 @@ To prevent reaching this limit, it’s essential to delete unused or unnecessary
 
 ## Usage
 
+Deleting caches requires `actions: write` on the workflow job's `GITHUB_TOKEN`.
+The examples below grant only that permission.
+
 ### Delete caches after a pull request is closed/merged
 
 ```yml
@@ -34,6 +37,8 @@ on:
 jobs:
   delete-cache:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - uses: toshimaru/delete-action-cache@main
 ```
@@ -49,6 +54,8 @@ on:
 jobs:
   delete-cache:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - uses: toshimaru/delete-action-cache@main
 ```
@@ -71,9 +78,12 @@ on:
 jobs:
   delete-cache:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - uses: toshimaru/delete-action-cache@main
-        branch: my-cache-branch
+        with:
+          branch: my-cache-branch
 ```
 
 ## Inputs
