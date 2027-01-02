@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   generate-cache:
     strategy:
@@ -24,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: generate-cache
     permissions:
+      contents: read
       actions: write
     timeout-minutes: 1
     steps:
