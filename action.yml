@@ -33,12 +33,17 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         GH_REPO: ${{ inputs.repo }}
+        CACHE_BRANCH: ${{ inputs.branch }}
+        CACHE_LIMIT: ${{ inputs.limit }}
+        CACHE_HEAD_REF: ${{ inputs.head-ref }}
+        CACHE_PR_NUMBER: ${{ inputs.pr-number }}
+        CACHE_REF: ${{ inputs.ref }}
       run: |
         # If the branch is specified, delete the caches for the branch
-        if [ -n "${{ inputs.branch }}" ]; then
+        if [ -n "${CACHE_BRANCH}" ]; then
           # Delete branch caches
-          echo "Deleting caches for the branch \`${{ inputs.branch }}\`..."
-          for id in $(gh cache list --ref "refs/heads/${{ inputs.branch }}" --json id --jq '.[].id' --order asc --limit "${{ inputs.limit }}"); do
+          echo "Deleting caches for the branch \`${CACHE_BRANCH}\`..."
+          for id in $(gh cache list --ref "refs/heads/${CACHE_BRANCH}" --json id --jq '.[].id' --order asc --limit "${CACHE_LIMIT}"); do
             gh cache delete $id
             echo "Cache deleted. (id: $id)"
           done
@@ -46,31 +51,31 @@ runs:
           exit 0
         fi
 
-        case ${{ github.event_name }} in
+        case "${GITHUB_EVENT_NAME}" in
           pull_request|pull_request_target)
             # Delete pull request caches
-            echo "Deleting caches for the ref \`refs/pull/${{ inputs.pr-number }}/merge\`..."
-            for id in $(gh cache list --ref "refs/pull/${{ inputs.pr-number }}/merge" --json id --jq '.[].id' --order asc --limit "${{ inputs.limit }}"); do
+            echo "Deleting caches for the ref \`refs/pull/${CACHE_PR_NUMBER}/merge\`..."
+            for id in $(gh cache list --ref "refs/pull/${CACHE_PR_NUMBER}/merge" --json id --jq '.[].id' --order asc --limit "${CACHE_LIMIT}"); do
               gh cache delete $id
               echo "Cache deleted. (id: $id)"
             done
 
             # Delete branch caches
-            echo "Deleting caches for the ref \`refs/heads/${{ inputs.head-ref }}\`..."
-            for id in $(gh cache list --ref "refs/heads/${{ inputs.head-ref }}" --json id --jq '.[].id' --order asc --limit "${{ inputs.limit }}"); do
+            echo "Deleting caches for the ref \`refs/heads/${CACHE_HEAD_REF}\`..."
+            for id in $(gh cache list --ref "refs/heads/${CACHE_HEAD_REF}" --json id --jq '.[].id' --order asc --limit "${CACHE_LIMIT}"); do
               gh cache delete $id
               echo "Cache deleted. (id: $id)"
             done
             ;;
           workflow_dispatch|push|schedule)
             # Delete branch caches
-            echo "Deleting caches for the ref \`${{ inputs.ref }}\`..."
-            for id in $(gh cache list --ref "${{ inputs.ref }}" --json id --jq '.[].id' --order asc --limit "${{ inputs.limit }}"); do
+            echo "Deleting caches for the ref \`${CACHE_REF}\`..."
+            for id in $(gh cache list --ref "${CACHE_REF}" --json id --jq '.[].id' --order asc --limit "${CACHE_LIMIT}"); do
               gh cache delete $id
               echo "Cache deleted. (id: $id)"
             done
             ;;
           *)
-            echo "Unsupported event: ${{ github.event_name }}"
+            echo "Unsupported event: ${GITHUB_EVENT_NAME}"
             ;;
         esac

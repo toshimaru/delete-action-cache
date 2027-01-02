@@ -17,6 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -32,6 +34,8 @@ jobs:
     timeout-minutes: 1
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Run Action with limit 1
         uses: ./
         with:
@@ -50,3 +54,31 @@ jobs:
         with:
           limit: 1
           branch: main
+  input-safety:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-slim
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Mock GitHub CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/mock-bin"
+          cat > "$RUNNER_TEMP/mock-bin/gh" <<'EOF'
+          #!/usr/bin/env bash
+          if [[ "$1 $2 $3" == "cache list --ref" ]]; then
+            printf '%s\n' "$4" >> "$RUNNER_TEMP/cache-refs"
+          fi
+          EOF
+          chmod +x "$RUNNER_TEMP/mock-bin/gh"
+          echo "$RUNNER_TEMP/mock-bin" >> "$GITHUB_PATH"
+      - uses: ./
+        with:
+          github-token: mock-token
+          head-ref: 'feature/$((1+2))'
+          pr-number: 42
+      - name: Verify literal head ref
+        run: |
+          printf '%s\n' 'refs/pull/42/merge' 'refs/heads/feature/$((1+2))' | diff -u - "$RUNNER_TEMP/cache-refs"
