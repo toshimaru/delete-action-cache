@@ -52,7 +52,7 @@ jobs:
           branch: main
   input-safety:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
     steps:
