@@ -38,7 +38,6 @@ runs:
         CACHE_HEAD_REF: ${{ inputs.head-ref }}
         CACHE_PR_NUMBER: ${{ inputs.pr-number }}
         CACHE_REF: ${{ inputs.ref }}
-        CACHE_EVENT_NAME: ${{ github.event_name }}
       run: |
         # If the branch is specified, delete the caches for the branch
         if [ -n "${CACHE_BRANCH}" ]; then
@@ -52,7 +51,7 @@ runs:
           exit 0
         fi
 
-        case "${CACHE_EVENT_NAME}" in
+        case "${GITHUB_EVENT_NAME}" in
           pull_request|pull_request_target)
             # Delete pull request caches
             echo "Deleting caches for the ref \`refs/pull/${CACHE_PR_NUMBER}/merge\`..."
@@ -77,6 +76,6 @@ runs:
             done
             ;;
           *)
-            echo "Unsupported event: ${CACHE_EVENT_NAME}"
+            echo "Unsupported event: ${GITHUB_EVENT_NAME}"
             ;;
         esac
